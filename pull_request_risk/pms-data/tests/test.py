@@ -1,10 +1,8 @@
 import unittest
 import tempfile
 from pathlib import Path
-from datetime import datetime, timezone
 
 import pandas as pd
-import numpy as np
 
 import pipeline
 
@@ -46,7 +44,10 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
         pipeline.MAX_WINDOWS_PER_REPO = 1
         pipeline.STEP_DAYS = pipeline.FUTURE_DAYS
         pipeline.MAX_FILES_PER_WINDOW = 100
-        pipeline.ONLY_CODE_EXTENSIONS = {".py"}
+        pipeline.ONLY_CODE_EXTENSIONS = {".py"}  # filtra só py pra simplificar
+
+        # evita cache interferir
+        pipeline.CACHE_NUMSTAT = False
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -56,9 +57,12 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
     # ----------------------------
     def test_parse_numstat_log(self):
         events = pipeline._parse_numstat_log(FAKE_GIT_LOG)
+
+        # b.py e c.py entram (ext .py), a.py entra também
         self.assertTrue(len(events) >= 4)
-        self.assertTrue(all("file" in e and "added" in e and "deleted" in e for e in events))
+        self.assertTrue(all(("file" in e and "added" in e and "deleted" in e and "author" in e and "date" in e) for e in events))
         self.assertTrue(any(e["file"] == "src/a.py" for e in events))
+        self.assertTrue(all(e["file"].endswith(".py") for e in events))
 
     # ----------------------------
     # transform_dataset
@@ -66,7 +70,7 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
     def test_transform_dataset_creates_features(self):
         df = pd.DataFrame([{
             "repo": "x/y",
-            "file": "src/a.py",
+            "file": "src/test_config/settings_test.py",
             "window_start": "2026-01-01T00:00:00+00:00",
             "window_end": "2026-01-15T00:00:00+00:00",
             "changes_count": 2,
@@ -79,13 +83,30 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
         }])
 
         out = pipeline.transform_dataset(df)
-        for c in ["churn_per_change", "added_removed_ratio", "changes_count_log", "churn_log", "complexity_sum_log", "n_authors_log"]:
+
+        # features derivadas originais
+        for c in ["churn_per_change", "added_removed_ratio"]:
             self.assertIn(c, out.columns)
+
+        # novas features (AED-driven)
+        for c in ["path_depth", "is_test_file", "is_config_file", "churn_per_author", "high_churn_single_author"]:
+            self.assertIn(c, out.columns)
+
+        # logs (inclui novos logs)
+        for c in [
+            "changes_count_log", "churn_log", "complexity_sum_log", "n_authors_log",
+            "path_depth_log", "churn_per_author_log"
+        ]:
+            self.assertIn(c, out.columns)
+
+        # sanity: will_change é int
+        self.assertTrue(pd.api.types.is_integer_dtype(out["will_change"]))
 
     # ----------------------------
     # export_modeling_files
     # ----------------------------
     def test_export_modeling_files_writes_files(self):
+        # já passa um df "transformado" completo com as colunas que export_modeling_files espera
         df = pd.DataFrame([{
             "repo": "x/y",
             "file": "src/a.py",
@@ -98,12 +119,21 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
             "complexity_sum": 0,
             "n_authors": 2,
             "will_change": 1,
+
             "churn_per_change": 6,
             "added_removed_ratio": 5,
-            "changes_count_log": 1.09,
-            "churn_log": 2.56,
+            "path_depth": 1,
+            "is_test_file": 0,
+            "is_config_file": 0,
+            "churn_per_author": 6,
+            "high_churn_single_author": 0,
+
+            "changes_count_log": 1.098,
+            "churn_log": 2.565,
             "complexity_sum_log": 0.0,
-            "n_authors_log": 1.10,
+            "n_authors_log": 1.099,
+            "path_depth_log": 0.693,
+            "churn_per_author_log": 1.946,
         }])
 
         pipeline.export_modeling_files(df)
@@ -122,10 +152,42 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
         self.assertEqual(y.shape[1], 1)
         self.assertNotIn("repo", X.columns)
         self.assertNotIn("file", X.columns)
+        self.assertNotIn("window_start", X.columns)
+        self.assertNotIn("window_end", X.columns)
         self.assertNotIn("will_change", X.columns)
 
     # ----------------------------
-    # integração leve do start (mocka extract_raw_dataset)
+    # extract_pms_records_for_repo (mockado, sem git real)
+    # ----------------------------
+    def test_extract_pms_records_for_repo_mocked(self):
+        logger = pipeline.setup_logger()
+
+        # mocka clone e eventos
+        fake_repo_path = self.base / "repos" / "freqtrade"
+        fake_repo_path.mkdir(parents=True, exist_ok=True)
+
+        fake_events = pipeline._parse_numstat_log(FAKE_GIT_LOG)
+
+        old_ensure_repo_cloned = pipeline._ensure_repo_cloned
+        old_load_or_build = pipeline._load_or_build_events
+        try:
+            pipeline._ensure_repo_cloned = lambda repo_slug, logger, shallow_since: fake_repo_path
+            pipeline._load_or_build_events = lambda repo_slug, local_repo, since, until, logger: fake_events
+
+            records = pipeline.extract_pms_records_for_repo("freqtrade/freqtrade", logger)
+            self.assertIsInstance(records, list)
+            self.assertTrue(len(records) > 0)
+
+            r0 = records[0]
+            for key in ["repo", "file", "window_start", "window_end", "changes_count", "churn", "n_authors", "will_change"]:
+                self.assertIn(key, r0)
+
+        finally:
+            pipeline._ensure_repo_cloned = old_ensure_repo_cloned
+            pipeline._load_or_build_events = old_load_or_build
+
+    # ----------------------------
+    # integração leve do start (mocka extract_raw_dataset e git)
     # ----------------------------
     def test_start_happy_path(self):
         df_raw = pd.DataFrame([{
@@ -142,14 +204,20 @@ class TestPMSGitNumstatPipeline(unittest.TestCase):
             "will_change": 1,
         }])
 
-        # monkeypatch simples
         old_extract = pipeline.extract_raw_dataset
+        old_git = pipeline._ensure_git_available
         try:
             pipeline.extract_raw_dataset = lambda logger: df_raw
+            pipeline._ensure_git_available = lambda: None  # evita depender de git
+
             pipeline.start()
+
             self.assertTrue(pipeline.TRF_OUT.exists())
+            self.assertTrue((pipeline.MODEL_DIR / "X_features.csv").exists())
+            self.assertTrue((pipeline.MODEL_DIR / "y_target.csv").exists())
         finally:
             pipeline.extract_raw_dataset = old_extract
+            pipeline._ensure_git_available = old_git
 
 
 if __name__ == "__main__":
