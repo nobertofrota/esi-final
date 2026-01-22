@@ -1,0 +1,14 @@
+DEBUG:pms-pipeline-git:[Step-1] Extraindo dataset RAW (PMS) via git numstat
+DEBUG:pms-pipeline-git:[Step-1] (1/1) Repo: freqtrade/freqtrade
+DEBUG:pms-pipeline-git:Atualizando repo (shallow) freqtrade/freqtrade desde 2025-12-04 ...
+DEBUG:pms-pipeline-git:[freqtrade/freqtrade] Range total: 2025-12-18..2026-01-22 | janelas=3
+DEBUG:pms-pipeline-git:[CACHE] eventos numstat (freqtrade/freqtrade): 1079
+DEBUG:pms-pipeline-git:[freqtrade/freqtrade] Janela 1: 2025-12-18..2026-01-01 | arquivos=471 | positivos=471
+DEBUG:pms-pipeline-git:[freqtrade/freqtrade] Janela 2: 2025-12-25..2026-01-08 | arquivos=472 | positivos=11
+DEBUG:pms-pipeline-git:[freqtrade/freqtrade] Janela 3: 2026-01-01..2026-01-15 | arquivos=472 | positivos=7
+DEBUG:pms-pipeline-git:RAW salvo em data\pms_raw.csv (1415 linhas)
+DEBUG:pms-pipeline-git:Tempo Step-1: 1.77s
+DEBUG:pms-pipeline-git:[Step-2] Transformando dataset RAW -> TRF
+DEBUG:pms-pipeline-git:TRF salvo em data\pms_trf.csv (1387 linhas)
+DEBUG:pms-pipeline-git:[Step-3] Exportando arquivos de modelagem (X/y)
+DEBUG:pms-pipeline-git:Pipeline PMS concluído com sucesso.

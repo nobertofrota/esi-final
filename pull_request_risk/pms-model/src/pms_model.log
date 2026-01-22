@@ -1,0 +1,32 @@
+DEBUG:Scoring escolhido: roc_auc
+DEBUG:GridSearch LRC | Balance=NONE
+DEBUG:→ LRC/NONE: roc_auc=0.7246737637362637 f1=0.4706
+DEBUG:GridSearch SVC | Balance=NONE
+DEBUG:→ SVC/NONE: roc_auc=0.7278216575091574 f1=0.4270
+DEBUG:GridSearch RFC | Balance=NONE
+DEBUG:→ RFC/NONE: roc_auc=0.6011046245421245 f1=0.1868
+DEBUG:GridSearch GBC | Balance=NONE
+DEBUG:→ GBC/NONE: roc_auc=0.7043841575091575 f1=0.2621
+DEBUG:GridSearch BRF | Balance=NONE
+DEBUG:→ BRF/NONE: roc_auc=0.6005322802197802 f1=0.6415
+DEBUG:GridSearch HGB | Balance=NONE
+DEBUG:→ HGB/NONE: roc_auc=0.605397206959707 f1=0.1705
+DEBUG:GridSearch XGB | Balance=NONE
+DEBUG:→ XGB/NONE: roc_auc=0.6395089285714286 f1=0.2667
+DEBUG:GridSearch LRC | Balance=SMOTE
+DEBUG:→ LRC/SMOTE: roc_auc=0.7289091117216118 f1=0.6741
+DEBUG:GridSearch SVC | Balance=SMOTE
+DEBUG:→ SVC/SMOTE: roc_auc=0.7272493131868132 f1=0.6741
+DEBUG:GridSearch RFC | Balance=SMOTE
+DEBUG:→ RFC/SMOTE: roc_auc=0.6108917124542124 f1=0.5128
+DEBUG:GridSearch GBC | Balance=SMOTE
+DEBUG:→ GBC/SMOTE: roc_auc=0.6867273351648352 f1=0.6360
+DEBUG:GridSearch BRF | Balance=SMOTE
+DEBUG:→ BRF/SMOTE: roc_auc=0.6123798076923077 f1=0.5128
+DEBUG:GridSearch HGB | Balance=SMOTE
+DEBUG:→ HGB/SMOTE: roc_auc=0.6196199633699634 f1=0.4019
+DEBUG:GridSearch XGB | Balance=SMOTE
+DEBUG:→ XGB/SMOTE: roc_auc=0.6503262362637363 f1=0.5560
+DEBUG:Champion: {'model': 'LRC', 'balance': 'SMOTE', 'scoring': 'roc_auc', 'best_params': {'model__C': 1}, 'roc_auc': 0.7289091117216118, 'f1': 0.674074074074074, 'precision': 0.5229885057471264, 'recall': 0.9479166666666666, 'accuracy': 0.6834532374100719}
+DEBUG:Saved champion: model_LRC_SMOTE.pkl
+DEBUG:Best params: {'model__C': 1}
